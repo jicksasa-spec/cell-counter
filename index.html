@@ -1,0 +1,1361 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>細胞継代計算</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-soft: #eef7f5;
+      --text: #17202a;
+      --muted: #667085;
+      --line: #d8dee6;
+      --primary: #0f766e;
+      --primary-dark: #0b5f59;
+      --accent: #d97706;
+      --blue: #2563eb;
+      --danger: #b42318;
+      --shadow: 0 16px 42px rgba(20, 31, 43, 0.10);
+      --radius: 8px;
+      font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        "Hiragino Sans",
+        "Yu Gothic",
+        "Yu Gothic UI",
+        Meiryo,
+        sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, #ffffff 0%, var(--bg) 40%, #edf4f2 100%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .app {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: 22px 16px 42px;
+    }
+
+    .app-header {
+      padding: 10px 2px 20px;
+    }
+
+    .app-header h1 {
+      margin: 0;
+      font-size: clamp(1.85rem, 5vw, 3.2rem);
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .app-header p {
+      max-width: 680px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(280px, 0.78fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel,
+    .formula,
+    .results {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2,
+    .results h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      line-height: 1.3;
+      letter-spacing: 0;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    label,
+    legend {
+      font-weight: 700;
+    }
+
+    select,
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      min-height: 50px;
+      border: 1px solid #b8c2cc;
+      border-radius: var(--radius);
+      background: #ffffff;
+      color: var(--text);
+      padding: 12px 13px;
+      font-size: 1rem;
+    }
+
+    select:focus,
+    input:focus,
+    button:focus-visible {
+      outline: 3px solid rgba(37, 99, 235, 0.24);
+      outline-offset: 2px;
+      border-color: var(--blue);
+    }
+
+    .input-with-unit {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .select-with-action {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 52px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .icon-button {
+      min-height: 50px;
+      border: 0;
+      border-radius: var(--radius);
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 1.55rem;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .unit {
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .error {
+      min-height: 1.45em;
+      margin: 10px 0 0;
+      color: var(--danger);
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .single-action {
+      grid-template-columns: 1fr;
+    }
+
+    .button-row button {
+      width: 100%;
+      min-height: 52px;
+      border: 0;
+      border-radius: var(--radius);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .calculate-button,
+    .save-button {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .calculate-button:active {
+      transform: translateY(1px);
+      background: var(--primary-dark);
+    }
+
+    .save-button {
+      background: var(--blue);
+    }
+
+    .save-button:active,
+    .secondary-button:active {
+      transform: translateY(1px);
+    }
+
+    .secondary-button {
+      border: 1px solid #b8c2cc;
+      background: #ffffff;
+      color: var(--text);
+    }
+
+    .danger-button {
+      color: var(--danger);
+    }
+
+    .save-status {
+      min-height: 1.45em;
+      margin: 8px 0 0;
+      color: var(--primary-dark);
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+
+    .summary {
+      display: grid;
+      gap: 14px;
+    }
+
+    .result-card {
+      display: grid;
+      gap: 12px;
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid #b8ddd7;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+    }
+
+    .result-card .label {
+      display: block;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+
+    .result-card strong {
+      display: block;
+      margin-top: 4px;
+      color: var(--primary-dark);
+      font-size: clamp(1.35rem, 6vw, 2.1rem);
+      line-height: 1.15;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .density-value {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      border: 1px solid #b8ddd7;
+    }
+
+    .density-value .label {
+      display: block;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+
+    .density-value strong {
+      display: block;
+      margin-top: 4px;
+      color: var(--primary-dark);
+      font-size: clamp(1.55rem, 7vw, 2.25rem);
+      line-height: 1.1;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .metric-list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+    }
+
+    .metric-list div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #edf0f3;
+      padding: 0 0 8px;
+    }
+
+    .metric-list dt {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .metric-list dd {
+      margin: 0;
+      text-align: right;
+      font-weight: 800;
+    }
+
+    .formula {
+      margin-top: 16px;
+      padding: 16px;
+      border-left: 5px solid var(--accent);
+    }
+
+    .formula p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .formula p + p {
+      margin-top: 6px;
+    }
+
+    .formula strong {
+      color: var(--text);
+    }
+
+    .results {
+      margin-top: 16px;
+      overflow: hidden;
+    }
+
+    .results-header {
+      display: grid;
+      gap: 14px;
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+      background: #ffffff;
+    }
+
+    .rate-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .rate-selector legend {
+      width: 100%;
+      margin-bottom: 2px;
+      font-size: 0.95rem;
+    }
+
+    .rate-pill {
+      position: relative;
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #b8c2cc;
+      border-radius: var(--radius);
+      background: #ffffff;
+      padding: 9px 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .rate-pill input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+    }
+
+    .rate-pill span {
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .rate-pill:has(input:checked) {
+      border-color: var(--primary);
+      background: #e6f5f2;
+    }
+
+    .custom-rate-input {
+      width: 82px;
+      min-height: 34px;
+      padding: 6px 8px;
+      text-align: right;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+      background: #ffffff;
+    }
+
+    th,
+    td {
+      padding: 13px 14px;
+      border-bottom: 1px solid #e7ebef;
+      text-align: right;
+      vertical-align: middle;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f2f6f8;
+      color: #354152;
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+
+    tbody th {
+      font-size: 0.98rem;
+      font-weight: 800;
+    }
+
+    td {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .area-note {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .volume-note {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .empty {
+      padding: 22px 18px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 820px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .summary {
+        order: -1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app {
+        padding: 16px 12px 30px;
+      }
+
+      .panel,
+      .formula,
+      .results-header {
+        padding: 15px;
+      }
+
+      .button-row {
+        grid-template-columns: 1fr 1fr;
+        margin-top: 16px;
+      }
+
+      .single-action,
+      .calculate-button {
+        grid-column: 1 / -1;
+      }
+
+      .rate-selector {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .rate-selector legend {
+        grid-column: 1 / -1;
+      }
+
+      .rate-pill {
+        justify-content: center;
+        padding-inline: 10px;
+      }
+
+      .rate-pill.custom {
+        grid-column: 1 / -1;
+      }
+
+      table,
+      thead,
+      tbody,
+      tr,
+      th,
+      td {
+        display: block;
+      }
+
+      table {
+        min-width: 0;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tbody {
+        display: grid;
+        gap: 10px;
+        padding: 12px;
+        background: #eef2f5;
+      }
+
+      tbody tr {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: #ffffff;
+        overflow: hidden;
+      }
+
+      tbody th,
+      tbody td {
+        width: 100%;
+        border-bottom: 1px solid #edf0f3;
+        padding: 11px 12px;
+      }
+
+      tbody th {
+        background: #f8fafb;
+      }
+
+      tbody td {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        text-align: right;
+        white-space: normal;
+      }
+
+      tbody td::before {
+        content: attr(data-label);
+        color: var(--muted);
+        font-weight: 800;
+        text-align: left;
+        white-space: nowrap;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>細胞継代計算</h1>
+      <p>細胞株ごとに100%コンフル時の値を登録し、播種先ディッシュとコンフル率から必要細胞数と液量を計算します。</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel is-hidden" id="registrationPanel" aria-labelledby="register-title">
+        <h2 id="register-title">細胞株登録</h2>
+
+        <div class="field">
+          <label for="cellLineSelect">登録済み細胞株を編集</label>
+          <select id="cellLineSelect"></select>
+          <p class="hint">登録した細胞株は、このブラウザ内に保存されます。</p>
+        </div>
+
+        <div class="field">
+          <label for="cellLineName">細胞株名</label>
+          <input id="cellLineName" type="text" autocomplete="off" placeholder="例: HeLa">
+        </div>
+
+        <div class="field">
+          <label for="baseDish">100%コンフルを登録するディッシュ</label>
+          <select id="baseDish"></select>
+          <p class="hint" id="selectedAreaText">面積を選択してください。</p>
+        </div>
+
+        <div class="field is-hidden" id="customAreaField">
+          <label for="customArea">その他の面積</label>
+          <div class="input-with-unit">
+            <input id="customArea" type="number" inputmode="decimal" min="0" step="0.01" placeholder="例: 21.5">
+            <span class="unit">cm²</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="baseCells">そのディッシュが100%コンフルのときの細胞数</label>
+          <div class="input-with-unit">
+            <input id="baseCells" type="text" inputmode="decimal" autocomplete="off" placeholder="例: 8.7*10^6">
+            <span class="unit">個</span>
+          </div>
+          <p class="hint">カンマ、8.7e6、8.7*10^6、8.0*10^6+7.0*10^5 の入力に対応しています。</p>
+        </div>
+
+        <p class="error" id="errorText" aria-live="polite"></p>
+        <p class="save-status" id="saveStatus" aria-live="polite"></p>
+
+        <div class="button-row">
+          <button class="save-button" id="saveCellLineButton" type="button">登録/更新</button>
+          <button class="secondary-button danger-button" id="deleteCellLineButton" type="button">削除</button>
+          <button class="secondary-button" id="cancelRegistrationButton" type="button">閉じる</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="calc-title">
+        <h2 id="calc-title">播種量計算</h2>
+
+        <div class="field">
+          <label for="calcCellLineSelect">細胞株</label>
+          <div class="select-with-action">
+            <select id="calcCellLineSelect"></select>
+            <button class="icon-button" id="addCellLineButton" type="button" aria-label="細胞株を登録">+</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="targetDish">播種先ディッシュ</label>
+          <select id="targetDish"></select>
+          <p class="hint" id="targetAreaText">面積を選択してください。</p>
+        </div>
+
+        <div class="field is-hidden" id="targetCustomAreaField">
+          <label for="targetCustomArea">播種先の面積</label>
+          <div class="input-with-unit">
+            <input id="targetCustomArea" type="number" inputmode="decimal" min="0" step="0.01" placeholder="例: 21.5">
+            <span class="unit">cm²</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="confluencyInput">コンフル率</label>
+          <div class="input-with-unit">
+            <input id="confluencyInput" type="number" inputmode="decimal" min="0" max="100" step="1" value="25">
+            <span class="unit">%</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="suspensionConcentration">細胞懸濁液の濃度</label>
+          <div class="input-with-unit">
+            <input id="suspensionConcentration" type="text" inputmode="decimal" autocomplete="off" placeholder="例: 2,000,000">
+            <span class="unit">cells/mL</span>
+          </div>
+        </div>
+
+        <p class="error" id="calcErrorText" aria-live="polite"></p>
+
+        <div class="result-card" aria-live="polite">
+          <div>
+            <span class="label">必要細胞数 - ①</span>
+            <strong id="requiredCellsDisplay">--</strong>
+          </div>
+          <div>
+            <span class="label">必要な懸濁液量</span>
+            <strong id="requiredVolumeDisplay">--</strong>
+          </div>
+        </div>
+
+        <dl class="metric-list">
+          <div>
+            <dt>登録基準</dt>
+            <dd id="registeredBaseDisplay">--</dd>
+          </div>
+          <div>
+            <dt>播種先</dt>
+            <dd id="targetDishDisplay">--</dd>
+          </div>
+          <div>
+            <dt>コンフル率</dt>
+            <dd id="confluencyDisplay">--</dd>
+          </div>
+          <div>
+            <dt>懸濁液濃度</dt>
+            <dd id="suspensionDisplay">--</dd>
+          </div>
+        </dl>
+
+        <div class="button-row single-action">
+          <button class="calculate-button" id="calculateButton" type="button">計算</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="formula" aria-label="計算式">
+      <p><strong>細胞密度:</strong> 登録した100%コンフル時の細胞数 ÷ 登録ディッシュ面積</p>
+      <p><strong>必要細胞数:</strong> 細胞密度 × 播種先ディッシュ面積 × コンフル率</p>
+      <p><strong>必要量:</strong> 必要細胞数 ÷ 細胞懸濁液濃度[cells/mL] × 1000 = µL</p>
+    </section>
+  </main>
+
+  <script>
+    // 面積のプリセットです。登録用ディッシュと播種先ディッシュの両方で使います。
+    const DISH_PRESETS = [
+      { id: "dish-6cm", name: "6cmディッシュ", area: 21.5 },
+      { id: "dish-10cm", name: "10cmディッシュ", area: 56.7 },
+      { id: "plate-6well", name: "6ウェルプレート(1ウェル)", area: 9.6 },
+      { id: "plate-12well", name: "12ウェルプレート(1ウェル)", area: 3.5 },
+      { id: "plate-24well", name: "24ウェルプレート(1ウェル)", area: 1.9 }
+    ];
+
+    const CUSTOM_DISH_VALUE = "custom";
+    const MANUAL_CELL_LINE_VALUE = "manual";
+    const CELL_LINE_STORAGE_KEY = "cellPassageCalculator.cellLines.v2";
+    const LEGACY_CELL_LINE_STORAGE_KEY = "cellPassageCalculator.cellLines.v1";
+
+    const registrationPanel = document.getElementById("registrationPanel");
+    const cellLineSelect = document.getElementById("cellLineSelect");
+    const calcCellLineSelect = document.getElementById("calcCellLineSelect");
+    const addCellLineButton = document.getElementById("addCellLineButton");
+    const cellLineNameInput = document.getElementById("cellLineName");
+    const baseDishSelect = document.getElementById("baseDish");
+    const customAreaField = document.getElementById("customAreaField");
+    const customAreaInput = document.getElementById("customArea");
+    const baseCellsInput = document.getElementById("baseCells");
+    const targetDishSelect = document.getElementById("targetDish");
+    const targetCustomAreaField = document.getElementById("targetCustomAreaField");
+    const targetCustomAreaInput = document.getElementById("targetCustomArea");
+    const confluencyInput = document.getElementById("confluencyInput");
+    const suspensionConcentrationInput = document.getElementById("suspensionConcentration");
+    const selectedAreaText = document.getElementById("selectedAreaText");
+    const targetAreaText = document.getElementById("targetAreaText");
+    const errorText = document.getElementById("errorText");
+    const calcErrorText = document.getElementById("calcErrorText");
+    const saveStatus = document.getElementById("saveStatus");
+    const calculateButton = document.getElementById("calculateButton");
+    const saveCellLineButton = document.getElementById("saveCellLineButton");
+    const deleteCellLineButton = document.getElementById("deleteCellLineButton");
+    const cancelRegistrationButton = document.getElementById("cancelRegistrationButton");
+    const requiredCellsDisplay = document.getElementById("requiredCellsDisplay");
+    const requiredVolumeDisplay = document.getElementById("requiredVolumeDisplay");
+    const registeredBaseDisplay = document.getElementById("registeredBaseDisplay");
+    const targetDishDisplay = document.getElementById("targetDishDisplay");
+    const confluencyDisplay = document.getElementById("confluencyDisplay");
+    const suspensionDisplay = document.getElementById("suspensionDisplay");
+
+    let cellLines = loadCellLines();
+    let editingCellLineId = MANUAL_CELL_LINE_VALUE;
+    let calculationCellLineId = MANUAL_CELL_LINE_VALUE;
+
+    function buildDishOptions(selectElement) {
+      DISH_PRESETS.forEach((dish) => {
+        const option = document.createElement("option");
+        option.value = dish.id;
+        option.textContent = `${dish.name} / ${dish.area} cm²`;
+        selectElement.appendChild(option);
+      });
+
+      const customOption = document.createElement("option");
+      customOption.value = CUSTOM_DISH_VALUE;
+      customOption.textContent = "その他(面積を直接入力)";
+      selectElement.appendChild(customOption);
+    }
+
+    // 登録した細胞株は localStorage に保存します。
+    // localStorage はブラウザ内の保存領域で、サーバーには送信されません。
+    function loadCellLines() {
+      const newerData = readCellLineStorage(CELL_LINE_STORAGE_KEY);
+      if (newerData.length > 0) {
+        return newerData;
+      }
+
+      return readCellLineStorage(LEGACY_CELL_LINE_STORAGE_KEY);
+    }
+
+    function readCellLineStorage(storageKey) {
+      try {
+        const savedText = localStorage.getItem(storageKey);
+        const savedCellLines = JSON.parse(savedText || "[]");
+        if (!Array.isArray(savedCellLines)) {
+          return [];
+        }
+
+        return savedCellLines
+          .filter((cellLine) => {
+            return cellLine && typeof cellLine.name === "string" && Number.isFinite(cellLine.baseCells);
+          })
+          .map((cellLine) => ({
+            id: cellLine.id || makeCellLineId(),
+            name: cellLine.name,
+            dishId: cellLine.dishId || DISH_PRESETS[0].id,
+            customArea: cellLine.customArea || null,
+            baseCells: cellLine.baseCells,
+            updatedAt: cellLine.updatedAt || new Date().toISOString()
+          }));
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveCellLinesToStorage() {
+      try {
+        localStorage.setItem(CELL_LINE_STORAGE_KEY, JSON.stringify(cellLines));
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function makeCellLineId() {
+      return `cell-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function renderCellLineOptions() {
+      renderCellLineSelect(cellLineSelect, "新規登録", editingCellLineId);
+      renderCellLineSelect(calcCellLineSelect, "登録せず現在の入力を使う", calculationCellLineId);
+    }
+
+    function renderCellLineSelect(selectElement, manualLabel, selectedId) {
+      selectElement.innerHTML = "";
+
+      const manualOption = document.createElement("option");
+      manualOption.value = MANUAL_CELL_LINE_VALUE;
+      manualOption.textContent = manualLabel;
+      selectElement.appendChild(manualOption);
+
+      cellLines
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name, "ja"))
+        .forEach((cellLine) => {
+          const option = document.createElement("option");
+          option.value = cellLine.id;
+          option.textContent = cellLine.name;
+          selectElement.appendChild(option);
+        });
+
+      const selectedExists = cellLines.some((cellLine) => cellLine.id === selectedId);
+      selectElement.value = selectedExists ? selectedId : MANUAL_CELL_LINE_VALUE;
+    }
+
+    function getCellLineById(id) {
+      return cellLines.find((cellLine) => cellLine.id === id) || null;
+    }
+
+    function loadCellLineIntoForm(cellLine) {
+      cellLineNameInput.value = cellLine.name;
+      baseDishSelect.value = cellLine.dishId || DISH_PRESETS[0].id;
+      customAreaInput.value = cellLine.customArea ? String(cellLine.customArea) : "";
+      baseCellsInput.value = cellLine.baseCells ? String(cellLine.baseCells) : "";
+      updateSelectedAreaText();
+    }
+
+    function setSaveStatus(message) {
+      saveStatus.textContent = message;
+    }
+
+    // 入力欄の文字列を数値に変換します。
+    // カンマ区切り、8.7e6、8.7*10^6、8.7×10^6 に加えて、
+    // 「8.0*10^6+7.0*10^5」のような + と * を使った簡単な計算も受け取ります。
+    // eval は使わず、足し算の項と掛け算の因子に分けて安全に計算します。
+    function parsePositiveNumber(value) {
+      let expression = String(value)
+        .normalize("NFKC")
+        .replace(/,/g, "")
+        .replace(/\s/g, "")
+        .replace(/[×xX]/g, "*");
+
+      if (!expression) {
+        return null;
+      }
+
+      expression = expression
+        .replace(/([0-9]*\.?[0-9]+)e([+-]?[0-9]+)/gi, (_, mantissa, exponent) => {
+          return String(Number(mantissa) * Math.pow(10, Number(exponent)));
+        })
+        .replace(/([0-9]*\.?[0-9]+)\*?10\^(-?[0-9]+)/g, (_, mantissa, exponent) => {
+          return String(Number(mantissa) * Math.pow(10, Number(exponent)));
+        });
+
+      if (!/^[0-9.+*]+$/.test(expression)) {
+        return null;
+      }
+
+      const terms = expression.split("+");
+      if (terms.some((term) => term === "")) {
+        return null;
+      }
+
+      const total = terms.reduce((sum, term) => {
+        const factors = term.split("*");
+        if (factors.some((factor) => factor === "")) {
+          return Number.NaN;
+        }
+
+        const product = factors.reduce((productValue, factor) => {
+          const number = Number(factor);
+          return Number.isFinite(number) ? productValue * number : Number.NaN;
+        }, 1);
+
+        return sum + product;
+      }, 0);
+
+      return Number.isFinite(total) && total > 0 ? total : null;
+    }
+
+    function getDishById(dishId) {
+      return DISH_PRESETS.find((dish) => dish.id === dishId) || null;
+    }
+
+    function getAreaForDish(selectElement, customAreaInputElement) {
+      if (selectElement.value === CUSTOM_DISH_VALUE) {
+        return parsePositiveNumber(customAreaInputElement.value);
+      }
+
+      const selectedDish = getDishById(selectElement.value);
+      return selectedDish ? selectedDish.area : null;
+    }
+
+    function getBaseArea() {
+      return getAreaForDish(baseDishSelect, customAreaInput);
+    }
+
+    function getTargetArea() {
+      return getAreaForDish(targetDishSelect, targetCustomAreaInput);
+    }
+
+    function getDishLabel(dishId, customArea) {
+      if (dishId === CUSTOM_DISH_VALUE) {
+        return customArea ? `その他 / ${formatArea(customArea)}` : "その他";
+      }
+
+      const dish = getDishById(dishId);
+      return dish ? `${dish.name} / ${formatArea(dish.area)}` : "--";
+    }
+
+    function formatArea(area) {
+      return `${area.toLocaleString("ja-JP", { maximumFractionDigits: 2 })} cm²`;
+    }
+
+    function formatInteger(value) {
+      return Math.round(value).toLocaleString("ja-JP");
+    }
+
+    function toSuperscript(number) {
+      const superscripts = {
+        "-": "⁻",
+        "0": "⁰",
+        "1": "¹",
+        "2": "²",
+        "3": "³",
+        "4": "⁴",
+        "5": "⁵",
+        "6": "⁶",
+        "7": "⁷",
+        "8": "⁸",
+        "9": "⁹"
+      };
+      return String(number).split("").map((character) => superscripts[character] || character).join("");
+    }
+
+    // 細胞数を読みやすく整えます。
+    // 大きな値は「8.7 × 10⁶（8,700,000）」のように、
+    // 科学表記とカンマ区切りの両方を見られる形にしています。
+    function formatCells(value) {
+      const rounded = Math.round(value);
+      const absoluteValue = Math.abs(rounded);
+
+      if (absoluteValue >= 100000) {
+        const exponent = Math.floor(Math.log10(absoluteValue));
+        const mantissa = rounded / Math.pow(10, exponent);
+        const readableMantissa = mantissa.toLocaleString("ja-JP", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 2
+        });
+        return `${readableMantissa} × 10${toSuperscript(exponent)}（${formatInteger(rounded)}）`;
+      }
+
+      return formatInteger(rounded);
+    }
+
+    function formatConcentration(value) {
+      return value ? `${formatCells(value)} cells/mL` : "--";
+    }
+
+    function formatVolumeUlFromMl(valueMl) {
+      const microliters = valueMl * 1000;
+      const maximumFractionDigits = microliters < 10 ? 1 : 0;
+      return microliters.toLocaleString("ja-JP", {
+        maximumFractionDigits,
+        minimumFractionDigits: 0
+      });
+    }
+
+    function setError(message) {
+      errorText.textContent = message;
+    }
+
+    function setCalcError(message) {
+      calcErrorText.textContent = message;
+    }
+
+    function clearResults() {
+      requiredCellsDisplay.textContent = "--";
+      requiredVolumeDisplay.textContent = "--";
+      registeredBaseDisplay.textContent = "--";
+      targetDishDisplay.textContent = "--";
+      confluencyDisplay.textContent = "--";
+      suspensionDisplay.textContent = "--";
+    }
+
+    function updateSelectedAreaText() {
+      const area = getBaseArea();
+      const dish = getDishById(baseDishSelect.value);
+
+      customAreaField.classList.toggle("is-hidden", baseDishSelect.value !== CUSTOM_DISH_VALUE);
+
+      if (baseDishSelect.value === CUSTOM_DISH_VALUE) {
+        selectedAreaText.textContent = area ? `登録基準: ${formatArea(area)}` : "面積を直接入力してください。";
+        return;
+      }
+
+      selectedAreaText.textContent = dish ? `登録基準: ${dish.name}、面積 ${formatArea(dish.area)}` : "";
+    }
+
+    function updateTargetAreaText() {
+      const area = getTargetArea();
+      const dish = getDishById(targetDishSelect.value);
+
+      targetCustomAreaField.classList.toggle("is-hidden", targetDishSelect.value !== CUSTOM_DISH_VALUE);
+
+      if (targetDishSelect.value === CUSTOM_DISH_VALUE) {
+        targetAreaText.textContent = area ? `播種先: ${formatArea(area)}` : "播種先の面積を直接入力してください。";
+        return;
+      }
+
+      targetAreaText.textContent = dish ? `播種先: ${dish.name}、面積 ${formatArea(dish.area)}` : "";
+    }
+
+    function getCurrentFormCellLine() {
+      const baseArea = getBaseArea();
+      const baseCells = parsePositiveNumber(baseCellsInput.value);
+
+      if (!baseArea || !baseCells) {
+        return null;
+      }
+
+      return {
+        id: MANUAL_CELL_LINE_VALUE,
+        name: cellLineNameInput.value.trim() || "未登録",
+        dishId: baseDishSelect.value,
+        customArea: baseDishSelect.value === CUSTOM_DISH_VALUE ? baseArea : null,
+        baseArea,
+        baseCells
+      };
+    }
+
+    function getCalculationCellLine() {
+      const savedCellLine = getCellLineById(calculationCellLineId);
+      if (savedCellLine) {
+        return {
+          ...savedCellLine,
+          baseArea: savedCellLine.dishId === CUSTOM_DISH_VALUE
+            ? savedCellLine.customArea
+            : (getDishById(savedCellLine.dishId) || {}).area
+        };
+      }
+
+      return getCurrentFormCellLine();
+    }
+
+    function saveCurrentCellLine() {
+      const name = cellLineNameInput.value.trim();
+      const baseArea = getBaseArea();
+      const baseCells = parsePositiveNumber(baseCellsInput.value);
+
+      if (!name) {
+        setSaveStatus("");
+        setError("細胞株名を入力してください。");
+        return;
+      }
+
+      if (!baseArea || !baseCells) {
+        setSaveStatus("");
+        setError("登録するには、登録ディッシュの面積と100%コンフル時の細胞数を入力してください。");
+        return;
+      }
+
+      const selectedEditingCellLine = getCellLineById(editingCellLineId);
+      const sameNameCellLine = cellLines.find((cellLine) => {
+        return cellLine.name.trim().toLowerCase() === name.toLowerCase();
+      });
+      const existingCellLine = selectedEditingCellLine || sameNameCellLine || null;
+
+      const savedCellLine = {
+        id: existingCellLine ? existingCellLine.id : makeCellLineId(),
+        name,
+        dishId: baseDishSelect.value,
+        customArea: baseDishSelect.value === CUSTOM_DISH_VALUE ? baseArea : null,
+        baseCells,
+        updatedAt: new Date().toISOString()
+      };
+
+      if (existingCellLine) {
+        cellLines = cellLines.map((cellLine) => {
+          return cellLine.id === existingCellLine.id ? savedCellLine : cellLine;
+        });
+      } else {
+        cellLines.push(savedCellLine);
+      }
+
+      editingCellLineId = savedCellLine.id;
+      calculationCellLineId = savedCellLine.id;
+
+      if (!saveCellLinesToStorage()) {
+        setSaveStatus("");
+        setError("このブラウザでは細胞株を保存できませんでした。");
+        return;
+      }
+
+      renderCellLineOptions();
+      setError("");
+      setCalcError("");
+      setSaveStatus(`${name} を保存しました。`);
+      calculateAndRender({ showErrors: false });
+    }
+
+    function deleteSelectedCellLine() {
+      const selectedCellLine = getCellLineById(editingCellLineId);
+
+      if (!selectedCellLine) {
+        setSaveStatus("削除する登録済み細胞株を選んでください。");
+        return;
+      }
+
+      const shouldDelete = window.confirm(`${selectedCellLine.name} の登録を削除しますか？`);
+      if (!shouldDelete) {
+        return;
+      }
+
+      cellLines = cellLines.filter((cellLine) => cellLine.id !== selectedCellLine.id);
+      editingCellLineId = MANUAL_CELL_LINE_VALUE;
+      calculationCellLineId = MANUAL_CELL_LINE_VALUE;
+
+      if (!saveCellLinesToStorage()) {
+        setSaveStatus("");
+        setError("このブラウザでは細胞株の削除を保存できませんでした。");
+        return;
+      }
+
+      renderCellLineOptions();
+      setError("");
+      setSaveStatus(`${selectedCellLine.name} を削除しました。入力値は残っています。`);
+      calculateAndRender({ showErrors: false });
+    }
+
+    function clearRegistrationForm() {
+      editingCellLineId = MANUAL_CELL_LINE_VALUE;
+      cellLineNameInput.value = "";
+      baseDishSelect.value = DISH_PRESETS[0].id;
+      customAreaInput.value = "";
+      baseCellsInput.value = "";
+      setError("");
+      setSaveStatus("");
+      updateSelectedAreaText();
+      renderCellLineOptions();
+    }
+
+    function openRegistrationPanel(options = {}) {
+      registrationPanel.classList.remove("is-hidden");
+
+      if (options.mode === "new") {
+        clearRegistrationForm();
+      }
+
+      cellLineNameInput.focus();
+    }
+
+    function closeRegistrationPanel() {
+      registrationPanel.classList.add("is-hidden");
+      setError("");
+      setSaveStatus("");
+    }
+
+    // ここが計算ロジックの中心です。
+    // 1. 登録細胞株の「100%コンフル時の細胞数」と「登録ディッシュ面積」を読みます。
+    // 2. 細胞密度 = 登録細胞数 ÷ 登録ディッシュ面積 を内部で計算します。
+    // 3. 必要細胞数 = 細胞密度 × 播種先ディッシュ面積 × (コンフル率 ÷ 100) を計算します。
+    // 4. 濃度が入力されていれば、必要量(µL) = 必要細胞数 ÷ 濃度[cells/mL] × 1000 を計算します。
+    function calculateAndRender(options = {}) {
+      const showErrors = options.showErrors !== false;
+      updateSelectedAreaText();
+      updateTargetAreaText();
+
+      const cellLine = getCalculationCellLine();
+      const targetArea = getTargetArea();
+      const confluency = parsePositiveNumber(confluencyInput.value);
+      const suspensionConcentration = parsePositiveNumber(suspensionConcentrationInput.value);
+
+      if (!cellLine || !cellLine.baseArea || !cellLine.baseCells) {
+        if (showErrors) {
+          setCalcError("細胞株を選ぶか、登録用の基準値を入力してください。");
+        }
+        clearResults();
+        return;
+      }
+
+      if (!targetArea) {
+        if (showErrors) {
+          setCalcError("播種先ディッシュを選ぶか、面積を入力してください。");
+        }
+        clearResults();
+        return;
+      }
+
+      if (!confluency || confluency > 100) {
+        if (showErrors) {
+          setCalcError("コンフル率は0より大きく100以下で入力してください。");
+        }
+        clearResults();
+        return;
+      }
+
+      setCalcError("");
+
+      // 密度は画面に大きく出さず、必要細胞数と必要量の計算にだけ使います。
+      const density = cellLine.baseCells / cellLine.baseArea;
+      const requiredCells = density * targetArea * (confluency / 100);
+      const requiredVolumeMl = suspensionConcentration ? requiredCells / suspensionConcentration : null;
+
+      requiredCellsDisplay.textContent = `${formatCells(requiredCells)} 個`;
+      requiredVolumeDisplay.textContent = requiredVolumeMl
+        ? `${formatVolumeUlFromMl(requiredVolumeMl)} µL`
+        : "濃度を入力";
+      registeredBaseDisplay.textContent = `${cellLine.name} / ${getDishLabel(cellLine.dishId, cellLine.customArea)} / ${formatCells(cellLine.baseCells)} 個`;
+      targetDishDisplay.textContent = getDishLabel(targetDishSelect.value, targetArea);
+      confluencyDisplay.textContent = `${confluency.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}%`;
+      suspensionDisplay.textContent = formatConcentration(suspensionConcentration);
+    }
+
+    function markCalculationAsManual() {
+      calculationCellLineId = MANUAL_CELL_LINE_VALUE;
+      renderCellLineOptions();
+    }
+
+    buildDishOptions(baseDishSelect);
+    buildDishOptions(targetDishSelect);
+    renderCellLineOptions();
+    updateSelectedAreaText();
+    updateTargetAreaText();
+    clearResults();
+
+    cellLineSelect.addEventListener("change", () => {
+      editingCellLineId = cellLineSelect.value;
+      const selectedCellLine = getCellLineById(editingCellLineId);
+      setError("");
+      setSaveStatus("");
+
+      if (selectedCellLine) {
+        calculationCellLineId = selectedCellLine.id;
+        loadCellLineIntoForm(selectedCellLine);
+      } else {
+        calculationCellLineId = MANUAL_CELL_LINE_VALUE;
+      }
+
+      renderCellLineOptions();
+      calculateAndRender({ showErrors: false });
+    });
+
+    calcCellLineSelect.addEventListener("change", () => {
+      calculationCellLineId = calcCellLineSelect.value;
+      const selectedCellLine = getCellLineById(calculationCellLineId);
+      setCalcError("");
+
+      if (selectedCellLine) {
+        editingCellLineId = selectedCellLine.id;
+        loadCellLineIntoForm(selectedCellLine);
+      }
+
+      renderCellLineOptions();
+      calculateAndRender({ showErrors: false });
+    });
+
+    addCellLineButton.addEventListener("click", () => {
+      openRegistrationPanel({ mode: "new" });
+    });
+
+    cellLineNameInput.addEventListener("input", () => {
+      setSaveStatus("");
+      markCalculationAsManual();
+      calculateAndRender({ showErrors: false });
+    });
+
+    baseDishSelect.addEventListener("change", () => {
+      setSaveStatus("");
+      markCalculationAsManual();
+      calculateAndRender({ showErrors: false });
+    });
+
+    customAreaInput.addEventListener("input", () => {
+      setSaveStatus("");
+      markCalculationAsManual();
+      calculateAndRender({ showErrors: false });
+    });
+
+    baseCellsInput.addEventListener("input", () => {
+      setSaveStatus("");
+      markCalculationAsManual();
+      calculateAndRender({ showErrors: false });
+    });
+
+    targetDishSelect.addEventListener("change", () => {
+      calculateAndRender({ showErrors: false });
+    });
+
+    targetCustomAreaInput.addEventListener("input", () => {
+      calculateAndRender({ showErrors: false });
+    });
+
+    confluencyInput.addEventListener("input", () => {
+      calculateAndRender({ showErrors: false });
+    });
+
+    suspensionConcentrationInput.addEventListener("input", () => {
+      calculateAndRender({ showErrors: false });
+    });
+
+    calculateButton.addEventListener("click", () => {
+      calculateAndRender();
+    });
+
+    saveCellLineButton.addEventListener("click", saveCurrentCellLine);
+    deleteCellLineButton.addEventListener("click", deleteSelectedCellLine);
+    cancelRegistrationButton.addEventListener("click", closeRegistrationPanel);
+  </script>
+</body>
+</html>
